@@ -36,6 +36,7 @@ def trend(full):
     ax.axvspan(pd.Timestamp(T_TEST), d.index.max() + pd.Timedelta(days=7), color="#bbbbbb", lw=0)
     ax.set(title="Weekly mean PM2.5 by city, with validation (light) and test (dark) windows", ylabel="PM2.5 (µg/m³)",
            ylim=(0, None))
+    ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=(1, 5, 9)))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
     ax.legend(ncol=4, loc="upper center", bbox_to_anchor=(.5, -.12))
     save("fig_trend")
@@ -45,7 +46,7 @@ def pipeline():
     fig, ax = plt.subplots(figsize=(7.4, 2.5))
     ax.axis("off")
     ax.set(xlim=(0, 100), ylim=(0, 34))
-    top = [("1 Ingest", "air quality +\nday-ahead weather"), ("2 Prepare", "dedupe, gaps,\nflag outliers"),
+    top = [("1 Ingest", "air quality,\nweather forecast"), ("2 Prepare", "dedupe, gaps,\nflag outliers"),
            ("3 Features", "lags, weather,\ncalendar"), ("4 Split", "train / val / test\n24 h purge gap"),
            ("5 Design", "ablation, tuning,\nmodel, threshold")]
     bot = [("8 Demo", "Streamlit app"), ("7 Report", "tables, figures,\nWord report"),
@@ -66,7 +67,7 @@ def pipeline():
         if i:
             ax.annotate("", (42 + i * 20.5 - 4.5, 8), (42 + i * 20.5, 8), arrowprops=ar)
     ax.annotate("", (91, 14), (91, 20), arrowprops=ar)
-    ax.text(1, 9, "The design is written to final_decision.json\nand committed before stage 6 can run.", fontsize=7.6,
+    ax.text(1, 9, "The design is written to final_decision.json\nand committed before stage 6 was run.", fontsize=7.6,
             color=MUTED, va="center")
     save("fig_pipeline")
 
