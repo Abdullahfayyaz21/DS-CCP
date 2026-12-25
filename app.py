@@ -1,7 +1,10 @@
 """Demo: replay the final model's 24-hour-ahead forecasts.   Run: streamlit run app.py"""
 import json
-import altair as alt
 import joblib
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -45,14 +48,22 @@ h = d.iloc[max(0, i - 120): i + 1]
 past = pd.DataFrame({"time": h["time"], "PM2.5": h["pm2_5_lag0"]})
 fc = pd.DataFrame({"time": h["time"] + pd.Timedelta(hours=24), "PM2.5": bundle["model"].predict(h)})
 fc["low"], fc["high"] = (np.expm1(np.log1p(fc["PM2.5"]) + q).clip(lower=0) for q in (qlo, qhi))
-x = alt.X("time:T", title=None)
-chart = (alt.Chart(fc).mark_area(opacity=.18, color="#257de0").encode(x, y=alt.Y("low:Q", title="PM2.5 (µg/m³)"), y2="high:Q")
-         + alt.Chart(past).mark_line(color="#191919").encode(x, y="PM2.5:Q", tooltip=["time:T", alt.Tooltip("PM2.5:Q", format=".0f")])
-         + alt.Chart(fc).mark_line(color="#257de0", strokeWidth=2.5).encode(x, y="PM2.5:Q", tooltip=["time:T", alt.Tooltip("PM2.5:Q", format=".0f")])
-         + alt.Chart(pd.DataFrame({"y": [LIMIT]})).mark_rule(strokeDash=[4, 4], color="#666666").encode(y="y:Q"))
-right.altair_chart(chart.properties(height=380), width="stretch")
-right.caption(f"Black: values known up to {t:%d %b %Y %H:%M}. Blue: forecasts, each made 24 hours before the hour shown, "
-              f"with 80 % range. Dotted: {LIMIT:g} µg/m³ limit. Model: {bundle['name']}.")
+fig, ax = plt.subplots(figsize=(9, 4.1))
+ax.fill_between(fc["time"], fc["low"], fc["high"], color="#257de0", alpha=.18, lw=0, label="80 % range")
+ax.plot(past["time"], past["PM2.5"], color="#191919", lw=1.6, label="Known so far")
+ax.plot(fc["time"], fc["PM2.5"], color="#257de0", lw=2, label="Forecast made 24 h earlier")
+ax.plot(fc["time"].iloc[-1], p, "o", color="#f47230", ms=9, mec="white", label="Forecast for +24 h")
+ax.axhline(LIMIT, color="#666666", ls=":", lw=1.2)
+ax.set(ylabel="PM2.5 (µg/m³)", ylim=(0, None))
+ax.xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=8))
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
+ax.grid(color="#e4e4e4")
+ax.spines[["top", "right"]].set_visible(False)
+ax.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(.5, -.08), fontsize=9)
+right.pyplot(fig)
+plt.close(fig)
+right.caption(f"Time now: {t:%d %b %Y %H:%M}. Dotted line: {LIMIT:g} µg/m³ limit. Model: {bundle['name']}.")
 with st.expander("How accurate is it? (locked test set)"):
     m = pd.read_csv(RESULTS / "test_metrics.csv")[["model", "MAE", "MAE_lo", "MAE_hi", "Skill_pct"]]
-    st.dataframe(m.round(1), hide_index=True)
+    st.markdown("| Model | Test MAE | 95 % interval | Better than persistence |\n|---|---|---|---|\n" + "\n".join(
+        f"| {r.model} | {r.MAE:.1f} | {r.MAE_lo:.1f} to {r.MAE_hi:.1f} | {r.Skill_pct:+.0f} % |" for r in m.itertuples()))
