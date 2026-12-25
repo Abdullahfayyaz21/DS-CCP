@@ -54,6 +54,7 @@ def main():
         final_eval.run(pd.concat([train, val], ignore_index=True), decision)
         print("[6] figures")
         figures.run(full, decision)
+        figures.run_bw(full, decision)
     meta = {**sizes, "stage": a.stage, "wall_seconds": time.perf_counter() - t0,
             "main_process_cpu_seconds": time.process_time() - c0, "python": platform.python_version(),
             "sklearn": sklearn.__version__, "pandas": pd.__version__, "numpy": np.__version__}

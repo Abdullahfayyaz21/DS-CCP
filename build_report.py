@@ -16,12 +16,12 @@ city, level, alerts = csv("test_by_city").set_index("city"), csv("test_by_level"
 thr = dec["alert_threshold"]
 f1, f2 = (lambda x: f"{x:.1f}"), (lambda x: f"{x:.2f}")
 pct = lambda x: f"{100 * x:.0f} %"
-fig = lambda n: FIGURES / f"{n}.png"
+fig = lambda n: FIGURES / "bw" / f"{n}.png"          # black-and-white versions
 rep = csv("a4_reproduction").set_index("model")
 d = Doc()
 
-d.cover(logo=ROOT / "assets" / "nutech_logo.png", lines=[
-    ("National University of Technology", 18, "1F6E82", 2), ("Department of Software Engineering", 12, None, 26),
+d.cover(logo=ROOT / "assets" / "nutech_logo_bw.png", lines=[
+    ("National University of Technology", 18, None, 2), ("Department of Software Engineering", 12, None, 26),
     ("**Cross-City Air Pollution Analysis and 24-Hour PM2.5 Forecasting**", 22, None, 8),
     ("Final CCP Submission: Complete Solution", 14, None, 2), ("Data Science Semester Project, Week 3 of 3", 12, None, 28),
     ("**Submitted to:** Lec Hafsa Ali", 12, None, 14), ("**Submitted by (SE-24):**", 12, None, 4),
@@ -227,7 +227,7 @@ o = ["Islamabad", "Karachi", "Lahore", "Peshawar"]
 d.table("Final model by city on the test set (alert threshold " + f"{thr:g})", ["City", "Mean PM2.5", "MAE (95 % interval)", "MAE / mean", "Skill (95 % interval)", "Recall", "Precision", "80 % range coverage"],
         [[c, f1(city.loc[c, "mean_pm25"]), f"{city.loc[c,'MAE']:.1f} ({city.loc[c,'MAE_lo']:.1f} to {city.loc[c,'MAE_hi']:.1f})", pct(city.loc[c, "rel_MAE"]),
           f"{city.loc[c,'Skill_pct']:.0f} % ({city.loc[c,'Skill_lo']:.0f} to {city.loc[c,'Skill_hi']:.0f})", f2(city.loc[c, "Recall"]), f2(city.loc[c, "Precision"]), pct(city.loc[c, "coverage80"])] for c in o],
-        [12, 11, 19, 10, 19, 9, 10, 13], num=range(1, 8))
+        [12, 10, 19, 9, 18, 9, 12, 13], num=range(1, 8))
 k = city.loc["Karachi"]
 d.p(f"The model beats persistence in every city, but **it does not serve them equally**. Karachi residents would miss {int(k['Missed'])} of the {round(k['exceed_share'] * ts['n_test'] / 4)} "
     f"exceedance hours, and about half of their alerts would be false. Its pollution stays close to the limit, so small errors flip the alert. "
@@ -287,7 +287,7 @@ d.table("Changes after each assignment", ["Stage", "Change", "Reason"], [
     ["After Assignment 4", "Feature choice repeated by backward elimination over six seasonal folds", "Base the choice on all seasons, not one autumn"],
     ["After Assignment 4", "Added intervals, significance tests, daily-mean alerts and city-level checks", "Assignment 4 noted that small differences were within noise"],
     ["After Assignment 4", "Changed the final model from Ridge to gradient boosting", "Lower error in cross-validation, validation and test"],
-    ["Instructor feedback", "[ADD: feedback received on Assignments 3 and 4, and the change made for each point]", "[ADD]"]], [18, 45, 37])
+    ["Instructor feedback", "[ADD: feedback received on Assignments 3 and 4, and the change made for each point]", "[ADD]"]], [21, 43, 36])
 d.p("**Assignment 4 data check.** We re-ran the Assignment 4 set-up on API data for the same dates and split. The row counts match exactly (5,884, 1,184 and 1,284), but the scores do not. "
     "Persistence has no settings, so its different score shows that the data differs, not the code. Assignment 3 values match the API to two decimals for all five cities.")
 d.table("Validation MAE published in Assignment 4 and recomputed on API data (92-day window)", ["Model", "Published", "Recomputed"],

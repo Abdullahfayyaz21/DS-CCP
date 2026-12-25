@@ -11,7 +11,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-TEAL, INK = "1F6E82", "191919"
+INK = "000000"
 BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium"]
 
@@ -43,6 +43,7 @@ class Doc:
 
 def _runs(t):
     """Split '**bold**' markup into (text, bold) runs."""
+    t = t.replace(" %", "\u00a0%")                    # never split a number from its percent sign
     return [(s, i % 2 == 1) for i, s in enumerate(re.split(r"\*\*(.+?)\*\*", t)) if s]
 
 
@@ -58,13 +59,6 @@ def _para(par, text, size=None, color=None):
     return par
 
 
-def _shade(cell, fill):
-    e = OxmlElement("w:shd")
-    for k, v in (("val", "clear"), ("color", "auto"), ("fill", fill)):
-        e.set(qn(f"w:{k}"), v)
-    cell._tc.get_or_add_tcPr().append(e)
-
-
 def to_docx(doc, path):
     d = Document()
     s = d.sections[0]
@@ -72,14 +66,15 @@ def to_docx(doc, path):
     s.left_margin = s.right_margin = Cm(2.2)
     s.top_margin = s.bottom_margin = Cm(2)
     st = d.styles
-    st["Normal"].font.name, st["Normal"].font.size = "Calibri", Pt(11)
+    st["Normal"].font.name, st["Normal"].font.size = "Times New Roman", Pt(12)
+    st["Normal"].element.rPr.rFonts.set(qn("w:eastAsia"), "Times New Roman")
     st["Normal"].paragraph_format.space_after = Pt(6)
     for n, sz, bef in (("Heading 1", 16, 12), ("Heading 2", 12.5, 8)):
         f = st[n]
-        f.font.name, f.font.size, f.font.bold = "Calibri", Pt(sz), True
-        f.font.color.rgb = RGBColor.from_string(TEAL)
-        f.element.rPr.rFonts.set(qn("w:asciiTheme"), "minorHAnsi")
-        f.element.rPr.rFonts.set(qn("w:hAnsiTheme"), "minorHAnsi")
+        f.font.name, f.font.size, f.font.bold = "Times New Roman", Pt(sz), True
+        f.font.color.rgb = RGBColor.from_string(INK)
+        for a in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):      # theme fonts override the name
+            f.element.rPr.rFonts.attrib.pop(qn(f"w:{a}"), None)
         f.paragraph_format.space_before, f.paragraph_format.space_after = Pt(bef), Pt(4)
         f.paragraph_format.keep_with_next = True
     foot = s.footer.paragraphs[0]
@@ -95,7 +90,7 @@ def to_docx(doc, path):
     s.different_first_page_header_footer = True
 
     def caption(t, keep):
-        p = _para(d.add_paragraph(), t, 9.5, "555555")
+        p = _para(d.add_paragraph(), t, 10)
         p.paragraph_format.keep_with_next = keep
         p.paragraph_format.space_after = Pt(3 if keep else 9)
         return p
@@ -113,7 +108,7 @@ def to_docx(doc, path):
             d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
         elif k == "refs":
             for i, t in enumerate(a[0], 1):
-                p = _para(d.add_paragraph(), f"[{i}] {t}", 9.5)
+                p = _para(d.add_paragraph(), f"[{i}] {t}", 10.5)
                 p.paragraph_format.left_indent, p.paragraph_format.first_line_indent = Cm(.8), Cm(-.8)
                 p.paragraph_format.space_after = Pt(2)
         elif k == "cover":
@@ -155,9 +150,7 @@ def to_docx(doc, path):
                     p.paragraph_format.keep_with_next = i < min(len(rows), 12)
                     if j in num:
                         p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-                    _para(p, f"**{v}**" if i == 0 else v, 9, "FFFFFF" if i == 0 else None)
-                    if i == 0:
-                        _shade(c, TEAL)
+                    _para(p, f"**{v}**" if i == 0 else v, 10)
             for g, w in zip(t._tbl.tblGrid.findall(qn("w:gridCol")), widths):
                 g.set(qn("w:w"), str(int(16.6 * w / tot * 567)))
             d.add_paragraph().paragraph_format.space_after = Pt(2)
@@ -165,18 +158,18 @@ def to_docx(doc, path):
 
 
 # ------------------------------------------------------------------ HTML -> PDF
-CSS = """@page{size:A4;margin:2cm 2.2cm;@bottom-center{content:counter(page);font:9pt Calibri;color:#666}}
-@page:first{@bottom-center{content:''}} body{font:11pt/1.28 Calibri,Carlito,sans-serif;color:#191919;margin:0}
-h1{font-size:16pt;color:#1F6E82;margin:12pt 0 4pt;break-after:avoid} h2{font-size:12.5pt;color:#1F6E82;margin:8pt 0 4pt;break-after:avoid}
-p{margin:0 0 6pt} ul{margin:0 0 6pt;padding-left:16pt} li{margin-bottom:2pt} table{border-collapse:collapse;width:100%;font-size:9pt;line-height:1.2;table-layout:fixed;margin-bottom:9pt}
-th{background:#1F6E82;color:#fff;text-align:left} th,td{border:.6pt solid #b5b5b5;padding:2pt 4pt;vertical-align:top;overflow-wrap:break-word} tr{break-inside:avoid}
-.n{text-align:right} .cap{font-size:9.5pt;color:#555;margin:0 0 3pt;break-after:avoid} .keep{break-inside:avoid}
+CSS = """@page{size:A4;margin:2cm 2.2cm;@bottom-center{content:counter(page);font:10pt "Times New Roman";color:#000}}
+@page:first{@bottom-center{content:''}} body{font:12pt/1.2 "Times New Roman",Tinos,serif;color:#000;margin:0}
+h1{font-size:16pt;margin:12pt 0 4pt;break-after:avoid} h2{font-size:12.5pt;margin:8pt 0 4pt;break-after:avoid}
+p{margin:0 0 6pt} ul{margin:0 0 6pt;padding-left:16pt} li{margin-bottom:2pt} table{border-collapse:collapse;width:100%;font-size:10pt;line-height:1.2;table-layout:fixed;margin-bottom:9pt}
+th{text-align:left;font-weight:bold} th,td{border:.6pt solid #000;padding:2pt 4pt;vertical-align:top;overflow-wrap:break-word} tr{break-inside:avoid}
+.n{text-align:right} .cap{font-size:10pt;margin:0 0 3pt;break-after:avoid} .keep{break-inside:avoid}
 .fig{text-align:center;break-inside:avoid;margin:0 0 9pt} .fig .cap{margin-top:2pt} .cover{text-align:center;padding-top:50pt} .br{break-after:page}
-.ref{font-size:9.5pt;padding-left:.8cm;text-indent:-.8cm;margin-bottom:2pt;overflow-wrap:anywhere}"""
+.ref{font-size:10.5pt;padding-left:.8cm;text-indent:-.8cm;margin-bottom:2pt;overflow-wrap:anywhere}"""
 
 
 def _h(t):
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(t))
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(t.replace(" %", "\u00a0%")))
 
 
 def _img(f, w):
