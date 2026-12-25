@@ -4,7 +4,7 @@ import pandas as pd
 from src.config import FIGURES, RESULTS, ROOT
 from src.docbuild import Doc, to_docx, to_pdf
 
-REPO = "[ADD REPOSITORY LINK]"
+REPO = "https://github.com/Abdullahfayyaz21/DS-CCP"
 csv = lambda n, **k: pd.read_csv(RESULTS / f"{n}.csv", **k)
 js = lambda n: json.loads((RESULTS / f"{n}.json").read_text())
 dec, log, meta, ts = js("final_decision"), js("cleaning_log"), js("meta_design"), js("test_summary")
