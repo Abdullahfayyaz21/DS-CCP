@@ -78,8 +78,6 @@ def cv_folds(dec):
     show = [(BASE, GREY), ("Ridge (Assignment 4 set-up)", YELLOW), (dec["simpler_rival"], AQUA)]
     if dec["chosen"] != dec["simpler_rival"]:
         show.append((dec["chosen"], BLUE))
-    elif dec["best_cv"] != dec["chosen"]:
-        show.append((dec["best_cv"], BLUE))
     fig, ax = plt.subplots(figsize=(7.4, 2.8))
     w = .8 / len(show)
     for i, (n, c) in enumerate(show):

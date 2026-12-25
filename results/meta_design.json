@@ -1,0 +1,14 @@
+{
+  "n_train": 77692,
+  "n_val": 1184,
+  "n_test": 1284,
+  "train_from": "2024-09-03 00:00:00",
+  "train_to": "2026-11-21 06:00:00",
+  "stage": "design",
+  "wall_seconds": 353.78118079999695,
+  "main_process_cpu_seconds": 65.53125,
+  "python": "3.14.7",
+  "sklearn": "1.9.1",
+  "pandas": "3.0.6",
+  "numpy": "2.5.4"
+}

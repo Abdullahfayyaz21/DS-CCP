@@ -1,0 +1,6 @@
+variant,CV_MAE
+Chosen model,10.505462644860563
+without any weather features,11.472305308040669
+with weather issued 48 h ahead,10.658883580027304
+one separate model per city,10.63082994456816
+Persistence baseline,12.359461367459744

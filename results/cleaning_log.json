@@ -1,0 +1,19 @@
+{
+  "rows_in": 100800,
+  "duplicates_removed": 0,
+  "negative_values_set_missing": 0,
+  "missing_before": 0,
+  "completeness_pct": 100.0,
+  "rows_dropped_long_gaps": 0,
+  "outliers_flagged_kept": 19570,
+  "duplicate_gridcells": [
+    "Rawalpindi"
+  ],
+  "rows_out": 100800,
+  "modelling_cities": [
+    "Islamabad",
+    "Karachi",
+    "Lahore",
+    "Peshawar"
+  ]
+}

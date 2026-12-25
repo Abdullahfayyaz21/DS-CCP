@@ -1,0 +1,103 @@
+{
+  "chosen": "Gradient boosting (change)",
+  "best_cv": "Gradient boosting (level)",
+  "simpler_rival": "Ridge (change)",
+  "rival_gap": 0.5990954809201975,
+  "rival_gap_se": 0.2750671531935931,
+  "contenders": [
+    "Gradient boosting (level)",
+    "Gradient boosting (change)"
+  ],
+  "cv_mae": {
+    "Ridge (level)": 11.120310822364402,
+    "Ridge (change)": 11.092230040511245,
+    "Gradient boosting (level)": 10.493134559591047,
+    "Gradient boosting (change)": 10.505462644860563
+  },
+  "specs": {
+    "Ridge (level)": {
+      "kind": "ridge",
+      "target": "level",
+      "groups": [
+        "lags",
+        "co_pollutants",
+        "weather_target",
+        "weather_change",
+        "city"
+      ],
+      "params": {
+        "alpha": 0.1
+      }
+    },
+    "Ridge (change)": {
+      "kind": "ridge",
+      "target": "change",
+      "groups": [
+        "lags",
+        "co_pollutants",
+        "weather_target",
+        "weather_change",
+        "city"
+      ],
+      "params": {
+        "alpha": 1000
+      }
+    },
+    "Gradient boosting (level)": {
+      "kind": "hgb",
+      "target": "level",
+      "groups": [
+        "lags",
+        "co_pollutants",
+        "calendar_hour",
+        "weather_target",
+        "weather_change"
+      ],
+      "params": {
+        "learning_rate": 0.03,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 200,
+        "max_iter": 600
+      }
+    },
+    "Gradient boosting (change)": {
+      "kind": "hgb",
+      "target": "change",
+      "groups": [
+        "lags",
+        "co_pollutants",
+        "calendar_hour",
+        "weather_target",
+        "weather_change"
+      ],
+      "params": {
+        "learning_rate": 0.03,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 200,
+        "max_iter": 600
+      }
+    },
+    "Ridge (Assignment 4 set-up)": {
+      "kind": "ridge",
+      "target": "level",
+      "groups": [
+        "lags",
+        "co_pollutants",
+        "calendar_hour"
+      ],
+      "params": {
+        "alpha": 100
+      }
+    }
+  },
+  "alert_threshold": 28.5,
+  "cost_miss": 3.0,
+  "interval_log_quantiles": [
+    -0.40994558838322837,
+    0.3758745641668755
+  ],
+  "seed": 42,
+  "search_seconds": 133.57344690000173,
+  "search_fits": 288,
+  "design_seconds": 351.7741581000155
+}

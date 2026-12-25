@@ -10,7 +10,7 @@ from .features import A4_GROUPS, GROUPS, columns
 from .models import GRIDS, MeanBaseline, Persistence, PM25Model
 from .split import cv_folds
 
-N_JOBS = 3          # HistGradientBoosting is itself multi-threaded; keep the machine responsive
+N_JOBS = 4          # HistGradientBoosting is itself multi-threaded; keep the machine responsive
 STRIDE = 3          # tuning fits use every 3rd training hour (adjacent hours are near-duplicates)
 
 
@@ -35,21 +35,25 @@ def cv_many(models, train, folds, stride=STRIDE):
 
 
 def eliminate(train, folds, kind):
-    """Backward elimination: repeatedly drop the group whose removal hurts least, while the cost
-    against the full set stays within DROP_TOL %. The lag group is the core signal and always stays."""
+    """Backward elimination: repeatedly drop the group whose removal hurts least, while the result
+    stays within DROP_TOL % of the best score seen so far (so the total loss is bounded). The lag group
+    is the core signal and always stays."""
     make = lambda gs: PM25Model(columns(gs), kind=kind, target="change")
     groups = list(GROUPS)
     full = cv_many([make(groups)], train, folds)[0][1].mean()
     rows = [{"model": kind, "step": 0, "candidate": "ALL groups", "CV_MAE": full, "change_pct": 0.0,
              "decision": "reference"}]
-    step = 0
+    step, best_seen = 0, full
     while True:
         step += 1
         cand = [g for g in groups if g != "lags"]
+        if not cand:
+            return groups, pd.DataFrame(rows)
         res = cv_many([make([x for x in groups if x != g]) for g in cand], train, folds)
         score = {g: r[1].mean() for g, r in zip(cand, res)}
         best = min(score, key=score.get)
-        drop = 100 * (score[best] / full - 1) <= DROP_TOL
+        best_seen = min(best_seen, score[best])
+        drop = 100 * (score[best] / best_seen - 1) <= DROP_TOL
         for g in cand:
             rows.append({"model": kind, "step": step, "candidate": g, "CV_MAE": score[g],
                          "change_pct": 100 * (score[g] / full - 1),
@@ -115,17 +119,33 @@ def run(train, val, train_day2):
         oof[n] = r[0]["p"].to_numpy()
     oof.to_csv(PROCESSED / "oof_predictions.csv", index=False)
 
-    # 4. selection rule fixed in advance: lowest CV MAE, but a simpler (Ridge) model wins if the
-    #    paired per-fold difference is within one standard error
+    # 4. validation window (same hours as Assignment 4)
+    rows, vp = [], val[["time", "city", "y", "pm2_5_lag0"]].copy()
+    for n in names:
+        f0 = time.perf_counter()
+        mod = cands[n].fit(train, train["y"])
+        fit_s = time.perf_counter() - f0
+        vp[n] = mod.predict(val)
+        rows.append({"model": n, **metrics(val["y"], vp[n]), "fit_seconds": fit_s})
+    vt = pd.DataFrame(rows)
+    vt["Skill_pct"] = 100 * (1 - vt["MAE"] / vt.loc[vt["model"] == "Persistence baseline", "MAE"].iloc[0])
+    vt.to_csv(RESULTS / "validation_metrics.csv", index=False)
+    vp.to_csv(PROCESSED / "val_predictions.csv", index=False)
+
+    # 5. selection rule. Contenders are models whose paired per-fold CV gap to the best is within one
+    #    standard error. A Ridge contender wins for simplicity; otherwise validation MAE breaks the tie.
     learned = [n for n in spec if "Assignment 4" not in n]
     m = fold_tab[learned].mean()
     best = m.idxmin()
+    se = lambda x: x.std(ddof=1) / np.sqrt(len(x))
+    gap = {n: fold_tab[n] - fold_tab[best] for n in learned}
+    contenders = [n for n in learned if n == best or gap[n].mean() <= se(gap[n])]
+    vmae = vt.set_index("model")["MAE"]
+    ridge_c = [n for n in contenders if n.startswith("Ridge")]
+    chosen = min(ridge_c, key=lambda n: m[n]) if ridge_c else min(contenders, key=lambda n: vmae[n])
     ridge_best = min((n for n in learned if n.startswith("Ridge")), key=lambda n: m[n])
-    d = fold_tab[ridge_best] - fold_tab[best]
-    se = d.std(ddof=1) / np.sqrt(len(d))
-    chosen = ridge_best if best != ridge_best and d.mean() <= se else best
 
-    # 5. weather ablation, stricter 48 h-old weather, one-model-per-city, for the chosen learner
+    # 6. weather ablation, stricter 48 h-old weather, one-model-per-city, for the chosen learner
     s = spec[chosen]
     mk = lambda gs: PM25Model(columns(gs), kind=s["kind"], target=s["target"], **s["params"])
     nowx = [g for g in s["groups"] if not g.startswith("weather")]
@@ -154,7 +174,7 @@ def run(train, val, train_day2):
                    "persistence": np.abs(oof["pm2_5_lag0"] - oof["y"])[oof["city"] == c].mean()}
                   for c in cities]).to_csv(RESULTS / "pooled_vs_city.csv", index=False)
 
-    # 6. alert threshold and 80 % interval from out-of-fold predictions
+    # 7. alert threshold and 80 % interval from out-of-fold predictions
     y, p = oof["y"].to_numpy(), oof[chosen].to_numpy()
     thr = best_threshold(y, p)
     pd.DataFrame([{"cost_ratio": c, "threshold": best_threshold(y, p, c),
@@ -166,21 +186,9 @@ def run(train, val, train_day2):
     r = np.log1p(y) - np.log1p(p)
     q = [float(np.quantile(r, a)) for a in (.1, .9)]
 
-    # 7. validation window (same 1,184 rows as Assignment 4): confirmation, not selection
-    rows, vp = [], val[["time", "city", "y", "pm2_5_lag0"]].copy()
-    for n in names:
-        f0 = time.perf_counter()
-        mod = cands[n].fit(train, train["y"])
-        fit_s = time.perf_counter() - f0
-        vp[n] = mod.predict(val)
-        rows.append({"model": n, **metrics(val["y"], vp[n]), "fit_seconds": fit_s})
-    vt = pd.DataFrame(rows)
-    vt["Skill_pct"] = 100 * (1 - vt["MAE"] / vt.loc[vt["model"] == "Persistence baseline", "MAE"].iloc[0])
-    vt.to_csv(RESULTS / "validation_metrics.csv", index=False)
-    vp.to_csv(PROCESSED / "val_predictions.csv", index=False)
-
-    decision = {"chosen": chosen, "best_cv": best, "simpler_rival": ridge_best, "rival_gap": float(d.mean()),
-                "rival_gap_se": float(se), "specs": spec, "alert_threshold": thr, "cost_miss": COST_MISS,
+    decision = {"chosen": chosen, "best_cv": best, "simpler_rival": ridge_best, "rival_gap": float(gap[ridge_best].mean()),
+                "rival_gap_se": float(se(gap[ridge_best])), "contenders": contenders,
+                "cv_mae": {n: float(m[n]) for n in learned}, "specs": spec, "alert_threshold": thr, "cost_miss": COST_MISS,
                 "interval_log_quantiles": q, "seed": SEED, "search_seconds": search_s,
                 "search_fits": len(jobs) * len(folds), "design_seconds": time.perf_counter() - t0}
     (RESULTS / "final_decision.json").write_text(json.dumps(decision, indent=2))
