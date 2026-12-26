@@ -306,7 +306,7 @@ d.table("Best setting for each learner and target", ["Model", "Best parameters",
 last = abl[(abl["model"] == "hgb") & (abl["step"] == abl[abl["model"] == "hgb"]["step"].max())]
 base_final = abl[(abl["model"] == "hgb") & (abl["decision"] == "DROPPED")]["CV_MAE"].iloc[-1]
 gn = {"co_pollutants": "Other pollutants", "calendar_hour": "Hour of day", "weather_target": "Weather forecast for t+24", "weather_change": "Weather change to t+24"}
-d.table(f"Final elimination step for gradient boosting: CV MAE when each kept group is removed (all kept: {base_final:.2f})", ["Group removed", "CV MAE", "Increase"],
+d.table(f"Final elimination step for gradient boosting (stride-3 search fits): CV MAE when each kept group is removed (all kept: {base_final:.2f})", ["Group removed", "CV MAE", "Increase"],
         [[gn[r["candidate"]], f2(r["CV_MAE"]), f"{100*(r['CV_MAE']/base_final-1):+.1f} %"] for _, r in last.iterrows()], [40, 20, 20], num=(1, 2))
 d.table("Best alert threshold by assumed cost of a miss (cross-validation)", ["Cost of a miss, in false alarms", "Threshold", "Precision", "Recall", "False alarms", "Missed"],
         [[i, f"{r['threshold']:g}", f2(r["Precision"]), f2(r["Recall"]), f"{int(r['FalseAlarms']):,}", f"{int(r['Missed']):,}"] for i, r in tc.iterrows()],

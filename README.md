@@ -10,7 +10,8 @@ Data Science CCP, NUTECH, SE-24. Compares air pollution in five Pakistani cities
 ```
 pip install -r requirements.txt
 python run_pipeline.py            # raw CSV -> results and figures
-python build_report.py            # results -> report/Final_CCP_Report.docx
+python build_report.py            # results -> report/Final_CCP_Report.{docx,pdf}
+python build_slides.py            # results -> report/Final_CCP_Presentation.pptx
 streamlit run app.py              # interactive demo
 ```
 
