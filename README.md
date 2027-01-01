@@ -30,7 +30,8 @@ streamlit run app.py              # interactive demo
    it is small (about 0.5 MB). The rest of `data/processed/` stays ignored.
 2. At share.streamlit.io, choose **New app**, pick the repo and branch, and set the main file to `app.py`.
 3. Under **Advanced settings**, choose Python 3.14 (the version the pinned packages were tested on).
-4. Deploy. The app needs no secrets and makes no network calls.
+4. Deploy. The app needs no secrets. It downloads the latest data from Open-Meteo (free, no key), and falls
+   back to the locked test period if that download fails.
 
 Vercel is not suitable: Streamlit needs a long-running server, which Vercel serverless functions do not provide.
 
@@ -43,6 +44,7 @@ src/prepare.py     quality treatments            src/features.py   lags, weather
 src/split.py       time split, CV folds          src/models.py     baselines, Ridge, gradient boosting
 src/design.py      ablation, tuning, selection   src/final_eval.py one-time locked-test scoring
 src/evaluate.py    metrics, block bootstrap, DM  src/figures.py    all figures
+src/live.py        latest data for the app (same features, frozen model; nothing is retrained)
 data/raw/          raw CSVs (included)           results/          every table and figure in the report
 ```
 

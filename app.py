@@ -1,5 +1,6 @@
-"""Demo: replay the final model's 24-hour-ahead forecasts.   Run: streamlit run app.py"""
+"""PM2.5 24-hour forecast: live data (Open-Meteo) through the frozen model.   Run: streamlit run app.py"""
 import io
+
 import joblib
 import matplotlib
 matplotlib.use("Agg")
@@ -9,6 +10,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 from src.config import LIMIT, PROCESSED, RESULTS
+from src.live import fetch_raw, make_live_frame, now_local
 
 st.set_page_config(page_title="PM2.5 24-hour forecast", layout="wide")
 
@@ -16,22 +18,23 @@ st.set_page_config(page_title="PM2.5 24-hour forecast", layout="wide")
 @st.cache_resource
 def load():
     bundle = joblib.load(RESULTS / "final_model.joblib")          # our own file, created by run_pipeline.py
-    rows = pd.read_csv(PROCESSED / "test_LOCKED.csv", parse_dates=["time"])
-    # The model predicts each row from that row's own features, so predict all rows once here
-    # instead of again on every slider or city change.
-    rows["pred"] = bundle["model"].predict(rows)
-    return bundle, rows
+    replay = pd.read_csv(PROCESSED / "test_LOCKED.csv", parse_dates=["time"])   # fallback: locked test period
+    replay["pred"] = bundle["model"].predict(replay)
+    return bundle, replay
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def metrics():
     return pd.read_csv(RESULTS / "test_metrics.csv")
 
 
-@st.cache_data(show_spinner=False)
-def chart_png(city, i):
-    """Chart for one city and hour, cached as PNG bytes so repeat views are instant."""
-    d = rows[rows["city"] == city].reset_index(drop=True)
+@st.cache_data(ttl=1800, show_spinner="Getting the latest data...")
+def raw_live():
+    """Recent observations and weather for the four cities. Refreshed at most every 30 minutes."""
+    return fetch_raw(now_local())
+
+
+def draw(d, i, thr, qlo, qhi):
     h = d.iloc[max(0, i - 120): i + 1]
     past = pd.DataFrame({"time": h["time"], "PM2.5": h["pm2_5_lag0"]})
     fc = pd.DataFrame({"time": h["time"] + pd.Timedelta(hours=24), "PM2.5": h["pred"].to_numpy()})
@@ -49,19 +52,43 @@ def chart_png(city, i):
     ax.grid(color="#e4e4e4")
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(.5, -.08), fontsize=9)
+    return fig
+
+
+bundle, replay = load()
+thr, (qlo, qhi) = bundle["threshold"], bundle["q"]
+mrow = metrics().set_index("model").loc[bundle["name"]]
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def live_rows(hour):
+    """Features and predictions for the latest hour. `hour` only keys the cache, so it rebuilds each new hour."""
+    aq, wx = raw_live()
+    return make_live_frame(aq, wx, load()[0]["model"], now_local())
+
+
+@st.cache_data(show_spinner=False)
+def chart_png(d, i, thr, qlo, qhi):
+    fig = draw(d, i, thr, qlo, qhi)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", bbox_inches="tight")
     plt.close(fig)
     return buf.getvalue()
 
 
-bundle, rows = load()
-thr, (qlo, qhi) = bundle["threshold"], bundle["q"]
-mrow = metrics().set_index("model").loc[bundle["name"]]
+try:
+    rows = live_rows(str(now_local()))
+    live = True
+except Exception:
+    rows, live = replay, False
+
 st.title("PM2.5 forecast, 24 hours ahead")
-start, end = rows["time"].min(), rows["time"].max()
-st.caption(f"Latest data: {end:%d %b %Y %H:%M} (test period from {start:%d %b %Y}, hourly). Values are CAMS "
-           "model estimates on a ~45 km grid, not station measurements, and are not health advice.")
+latest = rows["time"].max()
+if live:
+    st.caption(f"Latest data: {latest:%A %d %b %Y, %H:%M} (Pakistan time). Updated every 30 minutes. "
+               "Values are CAMS model estimates on a ~45 km grid, not station measurements, and are not health advice.")
+else:
+    st.warning("Live data could not be loaded, so this page shows the locked test period (5 to 18 Dec 2026).")
+    st.caption("Values are CAMS model estimates on a ~45 km grid, not station measurements, and are not health advice.")
 st.markdown("**How to read this:** the blue line is what the model predicted 24 hours earlier for each hour. "
             "The orange dot is the forecast for 24 hours after the selected time. The shaded band is the likely range.")
 st.markdown(f"**Alert threshold:** {thr:g} µg/m³. The dotted line on the chart is the {LIMIT:g} µg/m³ limit. "
@@ -71,7 +98,7 @@ st.markdown(f"**Alert threshold:** {thr:g} µg/m³. The dotted line on the chart
 left, right = st.columns([1, 3])
 city = left.selectbox("City", sorted(rows["city"].unique()), index=2)
 d = rows[rows["city"] == city].reset_index(drop=True)
-i = left.slider("Hours into the test period", 0, len(d) - 1, len(d) - 1)
+i = left.slider("Hour shown (latest by default)", 0, len(d) - 1, len(d) - 1)
 now = d.iloc[i]
 p = float(now["pred"])
 now_pm = float(now["pm2_5_lag0"])
@@ -85,10 +112,13 @@ if p > thr:
 else:
     left.success(f"No alert: forecast is below the alert threshold ({thr:g} µg/m³).")
 if left.toggle("Reveal what happened"):
-    left.write(f"Actual value: **{float(now['y']):.0f}** µg/m³")
+    if pd.notna(now["y"]):
+        left.write(f"Actual value: **{float(now['y']):.0f}** µg/m³")
+    else:
+        left.write("Not available yet: the actual value for this time has not been observed.")
 
-right.image(chart_png(city, i))
-right.caption(f"Time now: {t:%d %b %Y %H:%M}. Dotted line: {LIMIT:g} µg/m³ limit. Model: {bundle['name']}.")
+right.image(chart_png(d, i, thr, qlo, qhi))
+right.caption(f"Time shown: {t:%a %d %b %Y %H:%M}. Dotted line: {LIMIT:g} µg/m³ limit. Model: {bundle['name']}.")
 with st.expander("How accurate is it? (locked test set)"):
     m = metrics()[["model", "MAE", "MAE_lo", "MAE_hi", "Skill_pct"]]
     st.markdown("| Model | Test MAE | 95 % interval | Better than persistence |\n|---|---|---|---|\n" + "\n".join(

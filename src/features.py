@@ -35,7 +35,8 @@ def _weather(w, g_index, day):
     return f.reindex(g_index)
 
 
-def build_features(df, weather=None, wx_day=1):
+def build_features(df, weather=None, wx_day=1, keep_unlabelled=False):
+    """keep_unlabelled=True keeps the newest hours whose target (t+24) is not known yet (live forecasts)."""
     out = []
     for city, g in df.sort_values(["city", "time"]).groupby("city"):
         g = g.set_index("time")
@@ -57,7 +58,9 @@ def build_features(df, weather=None, wx_day=1):
             f = f.join(_weather(weather[weather["city"] == city], f.index, wx_day))
         f["y"] = g[TARGET].shift(-HORIZON)                                      # only use of the future
         out.append(f)
-    feat = pd.concat(out).dropna().rename_axis("time").reset_index()
+    feat = pd.concat(out)
+    feat = (feat.dropna(subset=[c for c in feat.columns if c != "y"]) if keep_unlabelled else feat.dropna())
+    feat = feat.rename_axis("time").reset_index()
     return feat.sort_values(["time", "city"]).reset_index(drop=True)
 
 
