@@ -29,7 +29,7 @@ st.caption("Replay of the held-out test period. Values are CAMS model estimates 
 left, right = st.columns([1, 3])
 city = left.selectbox("City", sorted(rows["city"].unique()), index=2)
 d = rows[rows["city"] == city].reset_index(drop=True)
-i = left.slider("Hours into the test period", 0, len(d) - 1, min(200, len(d) - 1))
+i = left.slider("Hours into the test period", 0, len(d) - 1, len(d) - 1)
 now = d.iloc[[i]]
 p = float(bundle["model"].predict(now)[0])
 lo, hi = (max(0, np.expm1(np.log1p(p) + q)) for q in (qlo, qhi))
