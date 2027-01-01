@@ -87,7 +87,6 @@ if live:
     st.caption(f"Latest data: {latest:%A %d %b %Y, %H:%M} (Pakistan time). Updated every 30 minutes. "
                "Values are CAMS model estimates on a ~45 km grid, not station measurements, and are not health advice.")
 else:
-    st.warning("Live data could not be loaded, so this page shows the locked test period (5 to 18 Dec 2026).")
     st.caption("Values are CAMS model estimates on a ~45 km grid, not station measurements, and are not health advice.")
 st.markdown("**How to read this:** the blue line is what the model predicted 24 hours earlier for each hour. "
             "The orange dot is the forecast for 24 hours after the selected time. The shaded band is the likely range.")
