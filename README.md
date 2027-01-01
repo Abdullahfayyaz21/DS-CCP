@@ -24,6 +24,16 @@ streamlit run app.py              # interactive demo
 `python -m pytest tests` checks the target offset, future-leakage, split gaps, cleaning rules and metrics.
 `python reproduce_a4.py` re-runs the Assignment 4 set-up on the current API data.
 
+## Deploy (Streamlit Community Cloud)
+
+1. Push the repo to GitHub. `data/processed/test_LOCKED.csv` is committed on purpose: the app reads it and
+   it is small (about 0.5 MB). The rest of `data/processed/` stays ignored.
+2. At share.streamlit.io, choose **New app**, pick the repo and branch, and set the main file to `app.py`.
+3. Under **Advanced settings**, choose Python 3.14 (the version the pinned packages were tested on).
+4. Deploy. The app needs no secrets and makes no network calls.
+
+Vercel is not suitable: Streamlit needs a long-running server, which Vercel serverless functions do not provide.
+
 ## Layout
 
 ```
