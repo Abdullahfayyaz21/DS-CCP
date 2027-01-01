@@ -22,9 +22,16 @@ def load():
 
 bundle, rows = load()
 thr, (qlo, qhi) = bundle["threshold"], bundle["q"]
+mrow = pd.read_csv(RESULTS / "test_metrics.csv").set_index("model").loc[bundle["name"]]
 st.title("PM2.5 forecast, 24 hours ahead")
-st.caption("Replay of the held-out test period. Values are CAMS model estimates on a ~45 km grid, "
-           "not station measurements, and are not health advice.")
+start, end = rows["time"].min(), rows["time"].max()
+st.caption(f"Test period: {start:%d %b %Y} to {end:%d %b %Y} (hourly). Values are CAMS model estimates on a "
+           "~45 km grid, not station measurements, and are not health advice.")
+st.markdown("**How to read this:** the blue line is what the model predicted 24 hours earlier for each hour. "
+            "The orange dot is the forecast for 24 hours after the selected time. The shaded band is the likely range.")
+st.markdown(f"**Alert threshold:** {thr:g} µg/m³. The dotted line on the chart is the {LIMIT:g} µg/m³ limit. "
+            f"**Average error on the locked test set:** {mrow['MAE']:.1f} µg/m³ "
+            f"(95 % range {mrow['MAE_lo']:.1f} to {mrow['MAE_hi']:.1f}).")
 
 left, right = st.columns([1, 3])
 city = left.selectbox("City", sorted(rows["city"].unique()), index=2)
@@ -49,10 +56,10 @@ past = pd.DataFrame({"time": h["time"], "PM2.5": h["pm2_5_lag0"]})
 fc = pd.DataFrame({"time": h["time"] + pd.Timedelta(hours=24), "PM2.5": bundle["model"].predict(h)})
 fc["low"], fc["high"] = (np.expm1(np.log1p(fc["PM2.5"]) + q).clip(lower=0) for q in (qlo, qhi))
 fig, ax = plt.subplots(figsize=(9, 4.1))
-ax.fill_between(fc["time"], fc["low"], fc["high"], color="#257de0", alpha=.18, lw=0, label="80 % range")
-ax.plot(past["time"], past["PM2.5"], color="#191919", lw=1.6, label="Known so far")
-ax.plot(fc["time"], fc["PM2.5"], color="#257de0", lw=2, label="Forecast made 24 h earlier")
-ax.plot(fc["time"].iloc[-1], p, "o", color="#f47230", ms=9, mec="white", label="Forecast for +24 h")
+ax.fill_between(fc["time"], fc["low"], fc["high"], color="#257de0", alpha=.18, lw=0, label="Likely range (80 %)")
+ax.plot(past["time"], past["PM2.5"], color="#191919", lw=1.6, label="Actual so far")
+ax.plot(fc["time"], fc["PM2.5"], color="#257de0", lw=2, label="Earlier forecast for the same hour")
+ax.plot(fc["time"].iloc[-1], p, "o", color="#f47230", ms=9, mec="white", label="Forecast for 24 h ahead")
 ax.axhline(LIMIT, color="#666666", ls=":", lw=1.2)
 ax.set(ylabel="PM2.5 (µg/m³)", ylim=(0, None))
 ax.xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=8))
